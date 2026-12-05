@@ -12,7 +12,7 @@ A minimal FastAPI starter app for the Sentinel Ask 3D project.
 Clone the repository and enter the project folder:
 
 ```powershell
-git clone <repository-url>
+git clone https://github.com/anadishh786-design/Sentinel-ask-3d.git sentinel-ask-3d
 cd sentinel-ask-3d
 ```
 
@@ -37,5 +37,6 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) for the home page and
 [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health) for the health
 check. The health endpoint responds with `{"status":"ok"}`.
 
-Stop the server with `Ctrl+C`. When finished, leave the virtual environment with
-`deactivate`.
+Stop the server with `Ctrl+C`. On Windows, the commands above use the virtual
+environment's Python directly, so no activation or deactivation step is needed.
+On macOS or Linux, run `deactivate` when finished.
