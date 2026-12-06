@@ -4,7 +4,7 @@ A minimal FastAPI starter app for the Sentinel Ask 3D project.
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.11 or newer
 - Git
 
 ## Set up and run
@@ -19,7 +19,7 @@ cd sentinel-ask-3d
 Create a virtual environment on Windows:
 
 ```powershell
-py -m venv .venv
+py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app:app --reload
 ```
