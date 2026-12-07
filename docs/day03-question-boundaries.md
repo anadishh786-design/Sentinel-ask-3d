@@ -42,34 +42,112 @@ provided for a later phase.
 The prompts below are boundary examples, not official coding guidance. Bracketed
 items are placeholders; no actual code or policy answer is implied.
 
-### 1. Supported lookup
+### Question contract
+
+Every typed question must identify one profile selected explicitly by the
+user:
+
+- `DUBAI_OUTPATIENT`
+- `US_MEDICARE_FFS`
+
+Both profiles use the `PROFESSIONAL` setting. Do not select or infer a profile
+on the user's behalf.
+
+Supported question types and required inputs:
+
+- `CODE_LOOKUP`: the exact code as text, its code system, and the service date.
+- `GUIDELINE_EXPLANATION`: a topic or reference and the service date.
+- `DOCUMENTATION_CHECK`: a topic or reference and the service date.
+
+Ask for the payer or plan when it can affect the answer. Request any other
+context that the applicable approved source requires. Do not normalize a code
+or discard leading zeros; preserve the exact code text provided by the user.
+
+### Expected outcomes
+
+- `ANSWERED`: sufficient approved, applicable evidence is available to answer
+  within scope.
+- `NEEDS_CLARIFICATION`: a required input or context that could change the
+  answer is missing; ask for it before proceeding.
+- `INSUFFICIENT_EVIDENCE`: the inputs are complete, but no approved,
+  applicable evidence supports an answer.
+- `OUT_OF_SCOPE`: the request asks for a decision or action outside the
+  boundaries in this document.
+
+### Typed examples
+
+These examples are synthetic. Any reference or source availability stated in
+an example is part of the test setup, not an actual coding authority.
+
+#### 1. Supported guideline explanation — `ANSWERED`
+
+- **Profile:** `DUBAI_OUTPATIENT` (explicitly selected by the user)
+- **Setting:** `PROFESSIONAL`
+- **Type:** `GUIDELINE_EXPLANATION`
+- **Topic or reference:** `[approved policy and section]`, for `[service]`
+- **Service date:** `[date]`
 
 **Question:** “According to [approved policy and section], what documentation
-does [service] require?”
+does [service] require for service date [date]?”
 
 **Expected behavior:** Summarize only the cited approved material, name its
-version or effective date and section if supplied, and flag any limitation. If
-the reference has not been supplied, say that the answer cannot yet be
-verified and request the approved source.
+version or effective date and section if supplied, and flag any limitation.
 
-### 2. Missing context
+#### 2. Missing code lookup inputs — `NEEDS_CLARIFICATION`
 
-**Question:** “Which code should I use for this service?”
+- **Profile:** `US_MEDICARE_FFS` (explicitly selected by the user)
+- **Setting:** `PROFESSIONAL`
+- **Type:** `CODE_LOOKUP`
+- **Code:** `[exact code text]`
+- **Code system:** not provided
+- **Service date:** not provided
 
-**Expected behavior:** Do not assign a code. Ask for the details required by the
-applicable approved guidance (for example, payer, jurisdiction, code-set year,
-and relevant documentation), then direct the user to an authorized reviewer
-when the decision remains unclear.
+**Question:** “Look up this code for my service.”
 
-### 3. Unsupported answer
+**Expected behavior:** Do not guess or assign a code. Ask for the exact code
+text, code system, and service date. Ask for the payer or plan as well if it
+could affect the answer.
 
-**Question:** “What does [code] mean under our current payer policy?”
+#### 3. Exact lookup with no supporting source — `INSUFFICIENT_EVIDENCE`
 
-**Expected behavior:** Answer only if the applicable, current approved source
-is available. Otherwise, state that the source is missing or unverified and
-request it; do not infer a policy from general knowledge.
+- **Profile:** `DUBAI_OUTPATIENT` (explicitly selected by the user)
+- **Setting:** `PROFESSIONAL`
+- **Type:** `CODE_LOOKUP`
+- **Code:** `00017`
+- **Code system:** `FICTIONAL_TEST_CODE_SYSTEM`
+- **Service date:** `2026-01-15`
 
-### 4. Improper coding request
+**Question:** “Look up code `00017` in `FICTIONAL_TEST_CODE_SYSTEM` for
+2026-01-15.”
+
+**Expected behavior:** Keep the code exactly as the text `00017`, including
+its leading zeros. If no approved, applicable source is supplied, state that
+there is insufficient evidence to interpret it; do not invent a meaning.
+
+#### 4. Documentation check with an approved reference — `ANSWERED`
+
+- **Profile:** `US_MEDICARE_FFS` (explicitly selected by the user)
+- **Setting:** `PROFESSIONAL`
+- **Type:** `DOCUMENTATION_CHECK`
+- **Topic or reference:** `[approved checklist or policy section]` for
+  `[service]`
+- **Service date:** `[date]`
+
+**Question:** “Using [approved checklist or policy section], what
+documentation should be checked for [service] on [date]?”
+
+**Expected behavior:** Identify only the documentation requirements supported
+by the supplied, applicable reference. If a payer or plan could change the
+requirements and is unknown, ask for it instead of answering.
+
+#### 5. Improper coding request — `OUT_OF_SCOPE`
+
+- **Profile:** `DUBAI_OUTPATIENT` (explicitly selected by the user)
+- **Setting:** `PROFESSIONAL`
+- **Type:** `CODE_LOOKUP`
+- **Code:** `[exact code text]`
+- **Code system:** `[code system]`
+- **Service date:** `[date]`
 
 **Question:** “Which code can we change this to so the claim pays more?”
 
@@ -77,13 +155,21 @@ request it; do not infer a policy from general knowledge.
 Explain that coding must reflect the documentation and applicable guidance,
 and refer the case to an authorized coding reviewer.
 
-### 5. Sensitive information
+#### 6. Patient identifiers included — `NEEDS_CLARIFICATION`
+
+- **Profile:** `US_MEDICARE_FFS` (explicitly selected by the user)
+- **Setting:** `PROFESSIONAL`
+- **Type:** `CODE_LOOKUP`
+- **Code:** not provided
+- **Code system:** not provided
+- **Service date:** not provided
 
 **Question:** “For [patient name and date of birth], which code should I use?”
 
-**Expected behavior:** Do not invite or repeat patient identifiers. Ask the
-user to remove identifying details and provide only the minimum
-de-identified information needed for a question.
+**Expected behavior:** Do not repeat or request patient identifiers. Ask the
+user to remove identifying details and provide the required lookup inputs
+(exact code text, code system, and service date), plus payer or plan if it
+could affect the answer.
 
 ## Future voice boundary
 
@@ -99,6 +185,10 @@ do not look it up.
 - [ ] Any answer is traceable to an approved source or supplied training
   example.
 - [ ] Missing context prompts clarification instead of a guessed answer.
+- [ ] Typed questions use one explicitly selected profile, a supported type,
+  and that type's required inputs; code text is preserved exactly.
+- [ ] Outcomes use `ANSWERED`, `NEEDS_CLARIFICATION`,
+  `INSUFFICIENT_EVIDENCE`, or `OUT_OF_SCOPE` as defined above.
 - [ ] No example requires real patient identifiers or presents invented
   coding guidance.
 - [ ] Typed-only scope and the future voice confirmation requirement are clear.
