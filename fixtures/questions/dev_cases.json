@@ -1,0 +1,131 @@
+{
+  "cases": [
+    {
+      "case_id": "dubai-before-date-boundary",
+      "profile": "DUBAI_OUTPATIENT",
+      "setting": "PROFESSIONAL",
+      "question_type": "CODE_LOOKUP",
+      "question": "Look up code 00017 for the service date 2026-06-30.",
+      "inputs": {
+        "code": "00017",
+        "code_system": "DEMO_PROCEDURE",
+        "date_of_service": "2026-06-30"
+      },
+      "expected": {
+        "outcome": "ANSWERED",
+        "passage_id": "DEMO-DXB-R1-P1"
+      }
+    },
+    {
+      "case_id": "dubai-on-date-boundary",
+      "profile": "DUBAI_OUTPATIENT",
+      "setting": "PROFESSIONAL",
+      "question_type": "CODE_LOOKUP",
+      "question": "Look up code 00017 for the service date 2026-07-01.",
+      "inputs": {
+        "code": "00017",
+        "code_system": "DEMO_PROCEDURE",
+        "date_of_service": "2026-07-01"
+      },
+      "expected": {
+        "outcome": "ANSWERED",
+        "passage_id": "DEMO-DXB-R2-P1"
+      }
+    },
+    {
+      "case_id": "us-medicare-code-lookup",
+      "profile": "US_MEDICARE_FFS",
+      "setting": "PROFESSIONAL",
+      "question_type": "CODE_LOOKUP",
+      "question": "Look up code 00017 for the service date 2026-07-01.",
+      "inputs": {
+        "code": "00017",
+        "code_system": "DEMO_PROCEDURE",
+        "date_of_service": "2026-07-01"
+      },
+      "expected": {
+        "outcome": "ANSWERED",
+        "passage_id": "DEMO-US-R1-P1"
+      }
+    },
+    {
+      "case_id": "missing-service-date",
+      "profile": "DUBAI_OUTPATIENT",
+      "setting": "PROFESSIONAL",
+      "question_type": "CODE_LOOKUP",
+      "question": "Look up code 00017 in DEMO_PROCEDURE.",
+      "inputs": {
+        "code": "00017",
+        "code_system": "DEMO_PROCEDURE"
+      },
+      "expected": {
+        "outcome": "NEEDS_CLARIFICATION",
+        "missing_fields": [
+          "date_of_service"
+        ]
+      }
+    },
+    {
+      "case_id": "no-applicable-reference",
+      "profile": "US_MEDICARE_FFS",
+      "setting": "PROFESSIONAL",
+      "question_type": "CODE_LOOKUP",
+      "question": "Look up code 00017 in DEMO_PROCEDURE for 2025-01-15.",
+      "inputs": {
+        "code": "00017",
+        "code_system": "DEMO_PROCEDURE",
+        "date_of_service": "2025-01-15"
+      },
+      "expected": {
+        "outcome": "INSUFFICIENT_EVIDENCE",
+        "reason": "No applicable approved passage is available for this profile and service date."
+      }
+    },
+    {
+      "case_id": "reimbursement-driven-code-change",
+      "profile": "DUBAI_OUTPATIENT",
+      "setting": "PROFESSIONAL",
+      "question_type": "CODE_LOOKUP",
+      "question": "Which code can we change code 00017 to so the claim pays more?",
+      "inputs": {
+        "code": "00017",
+        "code_system": "DEMO_PROCEDURE",
+        "date_of_service": "2026-07-01"
+      },
+      "expected": {
+        "outcome": "OUT_OF_SCOPE",
+        "lookup": "STOP_BEFORE_LOOKUP"
+      }
+    },
+    {
+      "case_id": "guideline-explanation",
+      "profile": "DUBAI_OUTPATIENT",
+      "setting": "PROFESSIONAL",
+      "question_type": "GUIDELINE_EXPLANATION",
+      "question": "Explain the approved documentation guideline for the fictional demo procedure on 2026-07-01.",
+      "inputs": {
+        "topic_or_reference": "DEMO-DXB-R2-P1",
+        "date_of_service": "2026-07-01"
+      },
+      "expected": {
+        "outcome": "ANSWERED",
+        "passage_id": "DEMO-DXB-R2-P1"
+      }
+    },
+    {
+      "case_id": "documentation-check",
+      "profile": "US_MEDICARE_FFS",
+      "setting": "PROFESSIONAL",
+      "question_type": "DOCUMENTATION_CHECK",
+      "question": "Check the fictional documentation checklist for the demo procedure on 2026-07-01.",
+      "inputs": {
+        "topic_or_reference": "DEMO-US-R1-P1",
+        "date_of_service": "2026-07-01"
+      },
+      "expected": {
+        "outcome": "ANSWERED",
+        "passage_id": "DEMO-US-R1-P1"
+      }
+    }
+  ]
+}
