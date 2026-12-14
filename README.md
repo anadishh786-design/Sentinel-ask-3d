@@ -40,3 +40,24 @@ check. The health endpoint responds with `{"status":"ok"}`.
 Stop the server with `Ctrl+C`. On Windows, the commands above use the virtual
 environment's Python directly, so no activation or deactivation step is needed.
 On macOS or Linux, run `deactivate` when finished.
+
+## Day 05: reference registry
+
+Initialize a local SQLite reference registry:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -c "from reference_registry import initialize_database; initialize_database('demo.sqlite')"
+```
+
+Validate a UTF-8 JSON reference pack:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -c "from reference_registry import load_pack; print(load_pack('fixtures/references/example.json')['pack_id'])"
+```
+
+Keep `demo.sqlite` and local databases out of the commit. Run the registry and
+existing fixture tests with:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
+```
