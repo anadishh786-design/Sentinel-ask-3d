@@ -12,14 +12,18 @@ CREATE TABLE IF NOT EXISTS pack_versions (
     version INTEGER NOT NULL CHECK (version > 0),
     profile_id TEXT NOT NULL,
     digest TEXT NOT NULL,
-    UNIQUE (profile_id, pack_id, version)
+    UNIQUE (profile_id, pack_id, version),
+    UNIQUE (id, profile_id),
+    CHECK (trim(pack_id) <> ''),
+    CHECK (trim(profile_id) <> ''),
+    CHECK (trim(digest) <> '')
 );
 
 CREATE TABLE IF NOT EXISTS active_packs (
     profile_id TEXT PRIMARY KEY,
     pack_version_id INTEGER NOT NULL,
-    FOREIGN KEY (pack_version_id)
-        REFERENCES pack_versions(id)
+    FOREIGN KEY (pack_version_id, profile_id)
+        REFERENCES pack_versions(id, profile_id)
         ON DELETE RESTRICT
 );
 
@@ -39,7 +43,11 @@ CREATE TABLE IF NOT EXISTS sources (
     effective_to TEXT,
     source_url TEXT,
     PRIMARY KEY (pack_version_id, revision_id),
-    UNIQUE (pack_version_id, source_id),
+    CHECK (trim(source_id) <> ''),
+    CHECK (trim(revision_id) <> ''),
+    CHECK (trim(authority) <> ''),
+    CHECK (trim(title) <> ''),
+    CHECK (trim(edition) <> ''),
     FOREIGN KEY (pack_version_id)
         REFERENCES pack_versions(id)
         ON DELETE CASCADE,
@@ -65,6 +73,11 @@ CREATE TABLE IF NOT EXISTS passages (
     locator TEXT NOT NULL,
     text TEXT NOT NULL,
     PRIMARY KEY (pack_version_id, passage_id),
+    CHECK (trim(passage_id) <> ''),
+    CHECK (trim(revision_id) <> ''),
+    CHECK (trim(rule_key) <> ''),
+    CHECK (trim(locator) <> ''),
+    CHECK (trim(text) <> ''),
     FOREIGN KEY (pack_version_id)
         REFERENCES pack_versions(id)
         ON DELETE CASCADE,
@@ -79,6 +92,9 @@ CREATE TABLE IF NOT EXISTS answer_points (
     passage_id TEXT NOT NULL,
     text TEXT NOT NULL,
     PRIMARY KEY (pack_version_id, answer_id),
+    CHECK (trim(answer_id) <> ''),
+    CHECK (trim(passage_id) <> ''),
+    CHECK (trim(text) <> ''),
     FOREIGN KEY (pack_version_id)
         REFERENCES pack_versions(id)
         ON DELETE CASCADE,
@@ -101,6 +117,11 @@ CREATE TABLE IF NOT EXISTS codes (
         code,
         passage_id
     ),
+    CHECK (trim(code_system) <> ''),
+    CHECK (trim(code_set_version) <> ''),
+    CHECK (trim(code) <> ''),
+    CHECK (trim(label) <> ''),
+    CHECK (trim(passage_id) <> ''),
     FOREIGN KEY (pack_version_id)
         REFERENCES pack_versions(id)
         ON DELETE CASCADE,

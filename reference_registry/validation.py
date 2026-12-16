@@ -20,7 +20,7 @@ class ValidationError(ValueError):
 
 def _required_string(record: dict[str, Any], field: str, path: str) -> str:
     value = record.get(field)
-    if not isinstance(value, str) or not value:
+    if not isinstance(value, str) or not value.strip():
         raise ValidationError(f"{path}.{field}", "must be a non-empty string")
     return value
 
@@ -42,6 +42,8 @@ def _iso_date(record: dict[str, Any], field: str, path: str, required: bool) -> 
         return None
     if not isinstance(value, str):
         raise ValidationError(f"{path}.{field}", "must be an ISO calendar date or null")
+    if required and not value.strip():
+        raise ValidationError(f"{path}.{field}", "is required")
     try:
         parsed = date.fromisoformat(value)
     except ValueError as exc:
@@ -83,7 +85,6 @@ def validate_pack(data: Any) -> dict[str, Any]:
     answer_points = _array(data, "answer_points")
     codes = _array(data, "codes")
 
-    source_ids: set[str] = set()
     revision_ids: set[str] = set()
     for index, source in enumerate(sources):
         path = f"sources[{index}]"
@@ -91,13 +92,10 @@ def validate_pack(data: Any) -> dict[str, Any]:
             raise ValidationError(path, "must be an object")
         source_id = _required_string(source, "source_id", path)
         revision_id = _required_string(source, "revision_id", path)
-        if source_id in source_ids:
-            raise ValidationError(f"{path}.source_id", f"duplicate ID '{source_id}'")
         if revision_id in revision_ids:
             raise ValidationError(
                 f"{path}.revision_id", f"duplicate ID '{revision_id}'"
             )
-        source_ids.add(source_id)
         revision_ids.add(revision_id)
 
         _required_string(source, "authority", path)
@@ -128,7 +126,7 @@ def validate_pack(data: Any) -> dict[str, Any]:
             )
         payer_id = _optional_string(source, "payer_id", path)
         if payer_scope == "PAYER" and (
-            not isinstance(payer_id, str) or not payer_id
+            not isinstance(payer_id, str) or not payer_id.strip()
         ):
             raise ValidationError(
                 f"{path}.payer_id", "is required for PAYER scope"
@@ -202,7 +200,7 @@ def validate_pack(data: Any) -> dict[str, Any]:
             raise ValidationError(
                 f"{path}.code", "must be a string; numeric codes are not allowed"
             )
-        if not code_value:
+        if not code_value.strip():
             raise ValidationError(f"{path}.code", "must be a non-empty string")
         _required_string(code, "label", path)
         passage_id = _required_string(code, "passage_id", path)
