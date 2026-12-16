@@ -1,0 +1,281 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from reference_registry import (
+    ValidationError,
+    initialize_database,
+    validate_pack,
+)
+
+
+def valid_pack():
+    return {
+        "schema_version": 1,
+        "pack_id": "test-demo",
+        "version": 1,
+        "profile_id": "DUBAI_OUTPATIENT",
+        "sources": [{
+            "source_id": "DEMO-SOURCE",
+            "revision_id": "DEMO-SOURCE-R1",
+            "authority": "SBN synthetic fixture",
+            "title": "Demonstration guide",
+            "edition": "1",
+            "setting": "PROFESSIONAL",
+            "approval": "APPROVED",
+            "permitted_use": "SYNTHETIC_DEMO_ONLY",
+            "payer_scope": "PROFILE_WIDE",
+            "effective_from": "2026-01-01",
+            "effective_to": None,
+        }],
+        "passages": [{
+            "passage_id": "DEMO-P1",
+            "revision_id": "DEMO-SOURCE-R1",
+            "rule_key": "DEMO-RULE",
+            "locator": "Synthetic section 1",
+            "text": "Synthetic text.",
+        }],
+        "answer_points": [{
+            "answer_id": "DEMO-A1",
+            "passage_id": "DEMO-P1",
+            "text": "Synthetic answer.",
+        }],
+        "codes": [{
+            "code_system": "DEMO_PROCEDURE",
+            "code_set_version": "1",
+            "code": "00017",
+            "label": "Synthetic procedure",
+            "passage_id": "DEMO-P1",
+        }],
+    }
+
+
+class ReferenceRegistryTests(unittest.TestCase):
+    def test_valid_metadata_loads(self):
+        self.assertEqual(validate_pack(valid_pack())["pack_id"], "test-demo")
+
+    def test_unknown_profile_has_clear_error(self):
+        pack = valid_pack()
+        pack["profile_id"] = "OTHER"
+        with self.assertRaisesRegex(ValidationError, "profile_id: unknown profile"):
+            validate_pack(pack)
+
+    def test_invalid_and_reversed_dates_are_rejected(self):
+        pack = valid_pack()
+        pack["sources"][0]["effective_from"] = "2026-02-30"
+        with self.assertRaisesRegex(ValidationError, "sources\\[0\\]\\.effective_from"):
+            validate_pack(pack)
+
+        pack = valid_pack()
+        pack["sources"][0]["effective_from"] = "2026-07-02"
+        pack["sources"][0]["effective_to"] = "2026-07-01"
+        with self.assertRaisesRegex(ValidationError, "effective_from"):
+            validate_pack(pack)
+
+    def test_missing_locator_is_rejected(self):
+        pack = valid_pack()
+        del pack["passages"][0]["locator"]
+        with self.assertRaisesRegex(ValidationError, "passages\\[0\\]\\.locator"):
+            validate_pack(pack)
+
+    def test_whitespace_locator_is_rejected_and_exact_code_is_preserved(self):
+        pack = valid_pack()
+        pack["passages"][0]["locator"] = "   "
+        with self.assertRaisesRegex(
+            ValidationError,
+            "passages\\[0\\]\\.locator: must be a non-empty string",
+        ):
+            validate_pack(pack)
+
+        pack = valid_pack()
+        validated = validate_pack(pack)
+        self.assertEqual(validated["codes"][0]["code"], "00017")
+
+    def test_multiple_revisions_of_same_source_are_allowed(self):
+        pack = valid_pack()
+        first = pack["sources"][0]
+        second = {
+            **first,
+            "revision_id": "DEMO-SOURCE-R2",
+            "edition": "2",
+            "effective_from": "2026-07-01",
+            "effective_to": None,
+        }
+        first["effective_to"] = "2026-07-01"
+        pack["sources"].append(second)
+
+        validated = validate_pack(pack)
+        self.assertEqual(
+            [source["revision_id"] for source in validated["sources"]],
+            ["DEMO-SOURCE-R1", "DEMO-SOURCE-R2"],
+        )
+
+    def test_duplicate_revision_id_is_rejected(self):
+        pack = valid_pack()
+        duplicate = {**pack["sources"][0], "edition": "2"}
+        pack["sources"].append(duplicate)
+        with self.assertRaisesRegex(
+            ValidationError,
+            "sources\\[1\\]\\.revision_id: duplicate ID",
+        ):
+            validate_pack(pack)
+
+    def test_missing_effective_to_is_rejected_but_null_is_allowed(self):
+        pack = valid_pack()
+        del pack["sources"][0]["effective_to"]
+        with self.assertRaisesRegex(
+            ValidationError, "sources\\[0\\]\\.effective_to"
+        ):
+            validate_pack(pack)
+
+        pack = valid_pack()
+        pack["sources"][0]["effective_to"] = None
+        self.assertIsNone(validate_pack(pack)["sources"][0]["effective_to"])
+
+    def test_payer_scope_rules_are_validated(self):
+        pack = valid_pack()
+        pack["sources"][0]["payer_scope"] = "PAYER"
+        with self.assertRaisesRegex(
+            ValidationError, "sources\\[0\\]\\.payer_id"
+        ):
+            validate_pack(pack)
+
+        pack = valid_pack()
+        pack["sources"][0]["payer_scope"] = "PAYER"
+        pack["sources"][0]["payer_id"] = "PAYER-1"
+        self.assertEqual(
+            validate_pack(pack)["sources"][0]["payer_id"], "PAYER-1"
+        )
+
+        pack = valid_pack()
+        pack["sources"][0]["payer_id"] = "PAYER-1"
+        with self.assertRaisesRegex(
+            ValidationError, "sources\\[0\\]\\.payer_id"
+        ):
+            validate_pack(pack)
+
+    def test_numeric_code_and_dangling_reference_are_rejected(self):
+        pack = valid_pack()
+        pack["codes"][0]["code"] = 17
+        with self.assertRaisesRegex(ValidationError, "codes\\[0\\]\\.code"):
+            validate_pack(pack)
+
+        pack = valid_pack()
+        pack["answer_points"][0]["passage_id"] = "MISSING-PASSAGE"
+        with self.assertRaisesRegex(ValidationError, "dangling reference"):
+            validate_pack(pack)
+
+    def test_database_initializes_registry_tables(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            connection = initialize_database(db_path)
+            names = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            self.assertEqual(
+                {
+                    "pack_versions",
+                    "active_packs",
+                    "sources",
+                    "passages",
+                    "answer_points",
+                    "codes",
+                }.issubset(names),
+                True,
+            )
+            self.assertEqual(
+                connection.execute("PRAGMA foreign_keys").fetchone()[0], 1
+            )
+            connection.close()
+
+    def test_database_allows_revisions_but_rejects_duplicate_revision(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            connection = initialize_database(db_path)
+            connection.execute(
+                """
+                INSERT INTO pack_versions
+                    (schema_version, pack_id, version, profile_id, digest)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (1, "test-demo", 1, "DUBAI_OUTPATIENT", "digest"),
+            )
+            pack_version_id = connection.execute(
+                "SELECT id FROM pack_versions"
+            ).fetchone()["id"]
+            source_columns = """
+                pack_version_id, source_id, revision_id, authority, title,
+                edition, setting, approval, permitted_use, payer_scope,
+                payer_id, effective_from, effective_to, source_url
+            """
+            connection.execute(
+                f"""
+                INSERT INTO sources ({source_columns})
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pack_version_id, "DEMO-SOURCE", "DEMO-SOURCE-R1",
+                    "Authority", "Title", "1", "PROFESSIONAL", "APPROVED",
+                    "SYNTHETIC_DEMO_ONLY", "PROFILE_WIDE", None,
+                    "2026-01-01", "2026-07-01", None,
+                ),
+            )
+            connection.execute(
+                f"""
+                INSERT INTO sources ({source_columns})
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pack_version_id, "DEMO-SOURCE", "DEMO-SOURCE-R2",
+                    "Authority", "Title", "2", "PROFESSIONAL", "APPROVED",
+                    "SYNTHETIC_DEMO_ONLY", "PROFILE_WIDE", None,
+                    "2026-07-01", None, None,
+                ),
+            )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    f"""
+                    INSERT INTO sources ({source_columns})
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pack_version_id, "DEMO-SOURCE", "DEMO-SOURCE-R2",
+                        "Authority", "Title", "3", "PROFESSIONAL", "APPROVED",
+                        "SYNTHETIC_DEMO_ONLY", "PROFILE_WIDE", None,
+                        "2026-07-02", None, None,
+                    ),
+                )
+            connection.close()
+
+    def test_database_rejects_active_pack_profile_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            connection = initialize_database(db_path)
+            connection.execute(
+                """
+                INSERT INTO pack_versions
+                    (schema_version, pack_id, version, profile_id, digest)
+                VALUES (1, 'us-pack', 1, 'US_MEDICARE_FFS', 'digest')
+                """
+            )
+            us_pack_id = connection.execute(
+                "SELECT id FROM pack_versions"
+            ).fetchone()["id"]
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    """
+                    INSERT INTO active_packs (profile_id, pack_version_id)
+                    VALUES ('DUBAI_OUTPATIENT', ?)
+                    """,
+                    (us_pack_id,),
+                )
+            connection.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
