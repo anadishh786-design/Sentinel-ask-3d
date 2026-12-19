@@ -7,6 +7,7 @@ from pathlib import Path
 from reference_registry import (
     ValidationError,
     initialize_database,
+    load_pack,
     validate_pack,
 )
 
@@ -53,6 +54,53 @@ def valid_pack():
 
 
 class ReferenceRegistryTests(unittest.TestCase):
+    def test_starter_packs_validate_and_trace_children_to_sources(self):
+        fixture_dir = Path(__file__).parents[1] / "fixtures" / "references"
+        expected = {
+            "dubai_v1.json": (
+                "DUBAI_OUTPATIENT",
+                "DEMO-DXB-GUIDE-R1",
+                "DEMO-DXB-R1-P1",
+                "Check for the blue marker.",
+                "2026-07-01",
+            ),
+            "us_v1.json": (
+                "US_MEDICARE_FFS",
+                "US-DEMO-MEDICARE-GUIDE-R1",
+                "US-DEMO-MEDICARE-R1-P1",
+                "Check for the green marker.",
+                None,
+            ),
+        }
+
+        for filename, (
+            profile_id,
+            revision_id,
+            passage_id,
+            answer_text,
+            effective_to,
+        ) in expected.items():
+            with self.subTest(pack=filename):
+                pack = load_pack(fixture_dir / filename)
+                self.assertEqual(pack["profile_id"], profile_id)
+                self.assertEqual(pack["sources"][0]["revision_id"], revision_id)
+                self.assertEqual(pack["sources"][0]["effective_to"], effective_to)
+
+                passage_by_id = {
+                    passage["passage_id"]: passage for passage in pack["passages"]
+                }
+                source_by_revision = {
+                    source["revision_id"]: source for source in pack["sources"]
+                }
+                for child in pack["answer_points"] + pack["codes"]:
+                    passage = passage_by_id[child["passage_id"]]
+                    source = source_by_revision[passage["revision_id"]]
+                    self.assertEqual(passage["passage_id"], passage_id)
+                    self.assertEqual(source["revision_id"], revision_id)
+                    self.assertEqual(passage["locator"], "Synthetic section 1")
+                self.assertEqual(pack["answer_points"][0]["text"], answer_text)
+                self.assertEqual(pack["codes"][0]["code"], "00017")
+
     def test_valid_metadata_loads(self):
         self.assertEqual(validate_pack(valid_pack())["pack_id"], "test-demo")
 

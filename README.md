@@ -49,10 +49,11 @@ Initialize a local SQLite reference registry:
 .\\.venv\\Scripts\\python.exe -c "from reference_registry import initialize_database; initialize_database('demo.sqlite')"
 ```
 
-Validate a UTF-8 JSON reference pack:
+Validate the Day 06 synthetic Dubai and US Medicare reference packs:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -c "from reference_registry import load_pack; print(load_pack('fixtures/references/example.json')['pack_id'])"
+.\.venv\Scripts\python.exe -c "from reference_registry import load_pack; print(load_pack('fixtures/references/dubai_v1.json')['pack_id'])"
+.\.venv\Scripts\python.exe -c "from reference_registry import load_pack; print(load_pack('fixtures/references/us_v1.json')['pack_id'])"
 ```
 
 Keep `demo.sqlite` and local databases out of the commit. Run the registry and

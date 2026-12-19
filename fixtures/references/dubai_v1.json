@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "pack_id": "dubai-demo",
+  "version": 1,
+  "profile_id": "DUBAI_OUTPATIENT",
+  "sources": [
+    {
+      "source_id": "DEMO-DXB-GUIDE",
+      "revision_id": "DEMO-DXB-GUIDE-R1",
+      "authority": "SBN synthetic fixture",
+      "title": "Dubai demonstration guide",
+      "edition": "1",
+      "setting": "PROFESSIONAL",
+      "approval": "APPROVED",
+      "permitted_use": "SYNTHETIC_DEMO_ONLY",
+      "payer_scope": "PROFILE_WIDE",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-07-01"
+    }
+  ],
+  "passages": [
+    {
+      "passage_id": "DEMO-DXB-R1-P1",
+      "revision_id": "DEMO-DXB-GUIDE-R1",
+      "rule_key": "DEMO-DOCUMENT-CHECK",
+      "locator": "Synthetic section 1",
+      "text": "Check for the blue marker in the demonstration record."
+    }
+  ],
+  "answer_points": [
+    {
+      "answer_id": "DEMO-DXB-R1-A1",
+      "passage_id": "DEMO-DXB-R1-P1",
+      "text": "Check for the blue marker."
+    }
+  ],
+  "codes": [
+    {
+      "code_system": "DEMO_PROCEDURE",
+      "code_set_version": "1",
+      "code": "00017",
+      "label": "Synthetic procedure",
+      "passage_id": "DEMO-DXB-R1-P1"
+    }
+  ]
+}
