@@ -67,7 +67,7 @@ class ReferenceRegistryTests(unittest.TestCase):
             "us_v1.json": (
                 "US_MEDICARE_FFS",
                 "US-DEMO-MEDICARE-GUIDE-R1",
-                "US-DEMO-MEDICARE-R1-P1",
+                "DEMO-US-R1-P1",
                 "Check for the green marker.",
                 None,
             ),
@@ -100,6 +100,52 @@ class ReferenceRegistryTests(unittest.TestCase):
                     self.assertEqual(passage["locator"], "Synthetic section 1")
                 self.assertEqual(pack["answer_points"][0]["text"], answer_text)
                 self.assertEqual(pack["codes"][0]["code"], "00017")
+
+    def test_answered_us_question_fixtures_resolve_against_us_pack(self):
+        repository_root = Path(__file__).parents[1]
+        pack = load_pack(
+            repository_root / "fixtures" / "references" / "us_v1.json"
+        )
+        with (repository_root / "fixtures" / "questions" / "dev_cases.json").open(
+            encoding="utf-8"
+        ) as fixture_file:
+            cases = json.load(fixture_file)
+
+        us_cases = [
+            case
+            for case in cases
+            if case["profile_id"] == "US_MEDICARE_FFS"
+            and case["expected"]["status"] == "ANSWERED"
+        ]
+        self.assertEqual(
+            {case["case_id"] for case in us_cases},
+            {"us-medicare-code-lookup", "documentation-check"},
+        )
+        passage_ids = {passage["passage_id"] for passage in pack["passages"]}
+        for case in us_cases:
+            with self.subTest(case_id=case["case_id"]):
+                expected_passage_ids = case["expected"]["passage_ids"]
+                self.assertTrue(
+                    set(expected_passage_ids).issubset(passage_ids)
+                )
+
+                if case["question_type"] == "CODE_LOOKUP":
+                    matching_codes = [
+                        entry
+                        for entry in pack["codes"]
+                        if entry["code"] == case["context"]["code"]
+                        and entry["code_system"]
+                        == case["context"]["code_system"]
+                    ]
+                    self.assertEqual(
+                        [entry["passage_id"] for entry in matching_codes],
+                        expected_passage_ids,
+                    )
+                elif case["question_type"] == "DOCUMENTATION_CHECK":
+                    self.assertEqual(
+                        [case["context"]["topic_or_reference"]],
+                        expected_passage_ids,
+                    )
 
     def test_valid_metadata_loads(self):
         self.assertEqual(validate_pack(valid_pack())["pack_id"], "test-demo")

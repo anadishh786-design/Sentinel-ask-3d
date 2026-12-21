@@ -20,7 +20,7 @@
   ],
   "passages": [
     {
-      "passage_id": "US-DEMO-MEDICARE-R1-P1",
+      "passage_id": "DEMO-US-R1-P1",
       "revision_id": "US-DEMO-MEDICARE-GUIDE-R1",
       "rule_key": "DEMO-DOCUMENT-CHECK",
       "locator": "Synthetic section 1",
@@ -30,7 +30,7 @@
   "answer_points": [
     {
       "answer_id": "US-DEMO-MEDICARE-R1-A1",
-      "passage_id": "US-DEMO-MEDICARE-R1-P1",
+      "passage_id": "DEMO-US-R1-P1",
       "text": "Check for the green marker."
     }
   ],
@@ -40,7 +40,7 @@
       "code_set_version": "1",
       "code": "00017",
       "label": "Synthetic procedure",
-      "passage_id": "US-DEMO-MEDICARE-R1-P1"
+      "passage_id": "DEMO-US-R1-P1"
     }
   ]
 }
