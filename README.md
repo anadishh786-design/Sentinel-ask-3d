@@ -62,3 +62,26 @@ existing fixture tests with:
 ```powershell
 .\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
 ```
+
+## Day 07-09: publish and scoped reads
+
+Publish each starter profile independently:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m reference_registry.import_pack --db demo.sqlite --file fixtures/references/dubai_v1.json
+.\\.venv\\Scripts\\python.exe -m reference_registry.import_pack --db demo.sqlite --file fixtures/references/us_v1.json
+.\\.venv\\Scripts\\python.exe -m reference_registry.import_pack --db demo.sqlite --file fixtures/references/dubai_v2.json
+```
+
+Replaying the identical Dubai v1 bytes reports `ALREADY_IMPORTED` and does not
+change the active pointer or add rows. Publishing a changed file under the same
+identity reports `VERSION_COLLISION`.
+
+Use the Python reads for exact code lookup and date-scoped traceability:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -c "from reference_registry.db import initialize_database; from reference_registry.read import lookup_code, read_candidates; c=initialize_database('demo.sqlite'); print([dict(r) for r in lookup_code(c, 'DUBAI_OUTPATIENT', 'DEMO_PROCEDURE', '1', '00017')]); print([dict(r) for r in read_candidates(c, 'DUBAI_OUTPATIENT', '2026-07-01')])"
+```
+
+Synthetic fixture databases are local only. Do not commit `*.sqlite`,
+`.venv/`, or local environment files.

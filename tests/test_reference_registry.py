@@ -370,6 +370,89 @@ class ReferenceRegistryTests(unittest.TestCase):
                 )
             connection.close()
 
+    def test_publish_replay_exact_lookup_and_date_history(self):
+        from reference_registry import lookup_code, publish_pack, read_candidates
+
+        repository_root = Path(__file__).parents[1]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            dubai_v1 = repository_root / "fixtures/references/dubai_v1.json"
+            dubai_v2 = repository_root / "fixtures/references/dubai_v2.json"
+            us_v1 = repository_root / "fixtures/references/us_v1.json"
+
+            self.assertIn("PUBLISHED", publish_pack(db_path, dubai_v1))
+            self.assertIn("PUBLISHED", publish_pack(db_path, us_v1))
+            self.assertIn("PUBLISHED", publish_pack(db_path, dubai_v2))
+            replay = publish_pack(db_path, dubai_v1)
+            self.assertIn("ALREADY_IMPORTED", replay)
+
+            connection = initialize_database(db_path)
+            rows = lookup_code(
+                connection, "DUBAI_OUTPATIENT",
+                "DEMO_PROCEDURE", "1", "00017",
+            )
+            self.assertEqual(
+                {row["revision_id"] for row in rows},
+                {"DEMO-DXB-GUIDE-R1", "DEMO-DXB-GUIDE-R2"},
+            )
+            short_rows = lookup_code(
+                connection, "DUBAI_OUTPATIENT",
+                "DEMO_PROCEDURE", "1", "17",
+            )
+            self.assertEqual(len(short_rows), 1)
+            self.assertEqual(short_rows[0]["code"], "17")
+            self.assertEqual(lookup_code(
+                connection, "DUBAI_OUTPATIENT",
+                "DEMO_PROCEDURE", "1", "UNKNOWN",
+            ), [])
+
+            before = read_candidates(
+                connection, "DUBAI_OUTPATIENT", "2026-06-30",
+            )
+            on_date = read_candidates(
+                connection, "DUBAI_OUTPATIENT", "2026-07-01",
+            )
+            us = read_candidates(
+                connection, "US_MEDICARE_FFS", "2026-07-01",
+            )
+            self.assertEqual(before[0]["answer_id"], "DEMO-DXB-R1-A1")
+            self.assertEqual(on_date[0]["answer_id"], "DEMO-DXB-R2-A1")
+            self.assertEqual(us[0]["revision_id"], "US-DEMO-MEDICARE-GUIDE-R1")
+            connection.close()
+
+    def test_conflict_rejection_keeps_previous_active_snapshot(self):
+        from reference_registry import PublishError, publish_pack
+
+        repository_root = Path(__file__).parents[1]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            dubai_v1 = repository_root / "fixtures/references/dubai_v1.json"
+            dubai_v2 = repository_root / "fixtures/references/dubai_v2.json"
+            conflict = repository_root / "fixtures/references/dubai_conflict.json"
+
+            publish_pack(db_path, dubai_v1)
+            publish_pack(db_path, dubai_v2)
+            with self.assertRaisesRegex(PublishError, "OVERLAP_CONFLICT"):
+                publish_pack(db_path, conflict)
+
+            connection = initialize_database(db_path)
+            active = connection.execute(
+                """
+                SELECT pv.version
+                FROM active_packs ap
+                JOIN pack_versions pv ON pv.id = ap.pack_version_id
+                WHERE ap.profile_id = 'DUBAI_OUTPATIENT'
+                """
+            ).fetchone()
+            self.assertEqual(active["version"], 2)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT COUNT(*) FROM pack_versions"
+                ).fetchone()[0],
+                2,
+            )
+            connection.close()
+
 
 if __name__ == "__main__":
     unittest.main()

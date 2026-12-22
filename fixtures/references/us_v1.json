@@ -41,6 +41,27 @@
       "code": "00017",
       "label": "Synthetic procedure",
       "passage_id": "DEMO-US-R1-P1"
+    },
+    {
+      "code_system": "DEMO_PROCEDURE",
+      "code_set_version": "1",
+      "code": "17",
+      "label": "Synthetic procedure without leading zeros",
+      "passage_id": "DEMO-US-R1-P1"
+    },
+    {
+      "code_system": "DEMO_DIAGNOSIS",
+      "code_set_version": "1",
+      "code": "DEMO.D1",
+      "label": "Synthetic diagnosis",
+      "passage_id": "DEMO-US-R1-P1"
+    },
+    {
+      "code_system": "DEMO_MODIFIER",
+      "code_set_version": "1",
+      "code": "MOD-A",
+      "label": "Synthetic modifier",
+      "passage_id": "DEMO-US-R1-P1"
     }
   ]
 }
