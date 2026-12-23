@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "pack_id": "us-medicare-demo",
+  "version": 1,
+  "profile_id": "US_MEDICARE_FFS",
+  "sources": [
+    {
+      "source_id": "US-DEMO-MEDICARE-GUIDE",
+      "revision_id": "US-DEMO-MEDICARE-GUIDE-R1",
+      "authority": "SBN synthetic fixture",
+      "title": "US Medicare demonstration guide",
+      "edition": "1",
+      "setting": "PROFESSIONAL",
+      "approval": "APPROVED",
+      "permitted_use": "SYNTHETIC_DEMO_ONLY",
+      "payer_scope": "PROFILE_WIDE",
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    }
+  ],
+  "passages": [
+    {
+      "passage_id": "DEMO-US-R1-P1",
+      "revision_id": "US-DEMO-MEDICARE-GUIDE-R1",
+      "rule_key": "DEMO-DOCUMENT-CHECK",
+      "locator": "Synthetic section 1",
+      "text": "Check for the green marker in the demonstration record."
+    }
+  ],
+  "answer_points": [
+    {
+      "answer_id": "US-DEMO-MEDICARE-R1-A1",
+      "passage_id": "DEMO-US-R1-P1",
+      "text": "Check for the green marker."
+    }
+  ],
+  "codes": [
+    {
+      "code_system": "DEMO_PROCEDURE",
+      "code_set_version": "1",
+      "code": "00017",
+      "label": "Synthetic procedure",
+      "passage_id": "DEMO-US-R1-P1"
+    },
+    {
+      "code_system": "DEMO_PROCEDURE",
+      "code_set_version": "1",
+      "code": "17",
+      "label": "Synthetic procedure without leading zeros",
+      "passage_id": "DEMO-US-R1-P1"
+    },
+    {
+      "code_system": "DEMO_DIAGNOSIS",
+      "code_set_version": "1",
+      "code": "DEMO.D1",
+      "label": "Synthetic diagnosis",
+      "passage_id": "DEMO-US-R1-P1"
+    },
+    {
+      "code_system": "DEMO_MODIFIER",
+      "code_set_version": "1",
+      "code": "MOD-A",
+      "label": "Synthetic modifier",
+      "passage_id": "DEMO-US-R1-P1"
+    }
+  ]
+}
