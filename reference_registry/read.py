@@ -277,9 +277,22 @@ def read_candidates(
               AND s.payer_scope = 'PAYER'
               AND s.effective_from <= ?
               AND (s.effective_to IS NULL OR s.effective_to > ?)
+              AND (
+                    ? IS NULL
+                    OR EXISTS (
+                        SELECT 1
+                        FROM passages p
+                        WHERE p.pack_version_id = s.pack_version_id
+                          AND p.revision_id = s.revision_id
+                          AND p.rule_key = ?
+                    )
+              )
             LIMIT 1
             """,
-            (pack["id"], setting, service_date, service_date),
+            (
+                pack["id"], setting, service_date, service_date,
+                rule_key, rule_key,
+            ),
         ).fetchone() is not None
 
     conflicts = find_conflicts(

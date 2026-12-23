@@ -54,6 +54,29 @@ def valid_pack():
 
 
 class ReferenceRegistryTests(unittest.TestCase):
+    @staticmethod
+    def _registry_snapshot(connection):
+        table_counts = {
+            table: connection.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0]
+            for table in (
+                "pack_versions",
+                "active_packs",
+                "sources",
+                "passages",
+                "answer_points",
+                "codes",
+            )
+        }
+        active_packs = {
+            row["profile_id"]: row["pack_version_id"]
+            for row in connection.execute(
+                "SELECT profile_id, pack_version_id FROM active_packs"
+            )
+        }
+        return table_counts, active_packs
+
     def test_starter_packs_validate_and_trace_children_to_sources(self):
         fixture_dir = Path(__file__).parents[1] / "fixtures" / "references"
         expected = {
@@ -451,6 +474,139 @@ class ReferenceRegistryTests(unittest.TestCase):
                 ).fetchone()[0],
                 2,
             )
+            connection.close()
+
+    def test_changed_bytes_at_imported_version_are_rejected_without_state_change(self):
+        from reference_registry import PublishError, publish_pack
+
+        repository_root = Path(__file__).parents[1]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            dubai_v1 = repository_root / "fixtures/references/dubai_v1.json"
+            us_v1 = repository_root / "fixtures/references/us_v1.json"
+            publish_pack(db_path, dubai_v1)
+            publish_pack(db_path, us_v1)
+
+            changed_pack = load_pack(dubai_v1)
+            changed_pack["passages"][0]["text"] += " Changed bytes."
+            self.assertEqual(changed_pack["version"], 1)
+            changed_path = Path(temp_dir) / "changed-dubai-v1.json"
+            changed_path.write_text(
+                json.dumps(changed_pack), encoding="utf-8"
+            )
+
+            connection = initialize_database(db_path)
+            before = self._registry_snapshot(connection)
+            connection.close()
+
+            with self.assertRaisesRegex(PublishError, "VERSION_COLLISION"):
+                publish_pack(db_path, changed_path)
+
+            connection = initialize_database(db_path)
+            self.assertEqual(self._registry_snapshot(connection), before)
+            connection.close()
+
+    def test_write_failure_rolls_back_rows_and_active_pointers(self):
+        from reference_registry import publish_pack
+
+        repository_root = Path(__file__).parents[1]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "registry.sqlite"
+            dubai_v1 = repository_root / "fixtures/references/dubai_v1.json"
+            dubai_v2 = repository_root / "fixtures/references/dubai_v2.json"
+            us_v1 = repository_root / "fixtures/references/us_v1.json"
+            publish_pack(db_path, dubai_v1)
+            publish_pack(db_path, us_v1)
+
+            connection = initialize_database(db_path)
+            connection.execute(
+                """
+                CREATE TRIGGER fail_passage_insert
+                BEFORE INSERT ON passages
+                WHEN EXISTS (
+                    SELECT 1 FROM sources
+                    WHERE pack_version_id = NEW.pack_version_id
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced write failure');
+                END
+                """
+            )
+            connection.commit()
+            before = self._registry_snapshot(connection)
+            connection.close()
+
+            with self.assertRaisesRegex(
+                sqlite3.IntegrityError, "forced write failure"
+            ):
+                publish_pack(db_path, dubai_v2)
+
+            connection = initialize_database(db_path)
+            self.assertEqual(self._registry_snapshot(connection), before)
+            connection.close()
+
+    def test_unrelated_payer_rule_does_not_require_payer_context(self):
+        from reference_registry import publish_pack, read_candidates
+
+        pack = valid_pack()
+        pack["passages"][0]["rule_key"] = "DEMO-DOCUMENT-CHECK"
+        pack["sources"].append({
+            **pack["sources"][0],
+            "source_id": "OTHER-SOURCE",
+            "revision_id": "OTHER-SOURCE-R1",
+            "payer_scope": "PAYER",
+            "payer_id": "PAYER-1",
+        })
+        pack["passages"].append({
+            "passage_id": "OTHER-RULE-P1",
+            "revision_id": "OTHER-SOURCE-R1",
+            "rule_key": "OTHER-RULE",
+            "locator": "Synthetic section 2",
+            "text": "Other rule synthetic text.",
+        })
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            pack_path = Path(temp_dir) / "payer-other-rule.json"
+            pack_path.write_text(json.dumps(pack), encoding="utf-8")
+            db_path = Path(temp_dir) / "registry.sqlite"
+            publish_pack(db_path, pack_path)
+
+            connection = initialize_database(db_path)
+            result = read_candidates(
+                connection,
+                "DUBAI_OUTPATIENT",
+                "2026-07-01",
+                rule_key="DEMO-DOCUMENT-CHECK",
+            )
+            self.assertEqual(
+                [row["passage_id"] for row in result], ["DEMO-P1"]
+            )
+            self.assertFalse(result.payer_context_required)
+            connection.close()
+
+    def test_requested_payer_rule_requires_missing_payer_context(self):
+        from reference_registry import publish_pack, read_candidates
+
+        pack = valid_pack()
+        pack["passages"][0]["rule_key"] = "DEMO-DOCUMENT-CHECK"
+        pack["sources"][0]["payer_scope"] = "PAYER"
+        pack["sources"][0]["payer_id"] = "PAYER-1"
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            pack_path = Path(temp_dir) / "payer-requested-rule.json"
+            pack_path.write_text(json.dumps(pack), encoding="utf-8")
+            db_path = Path(temp_dir) / "registry.sqlite"
+            publish_pack(db_path, pack_path)
+
+            connection = initialize_database(db_path)
+            result = read_candidates(
+                connection,
+                "DUBAI_OUTPATIENT",
+                "2026-07-01",
+                rule_key="DEMO-DOCUMENT-CHECK",
+            )
+            self.assertEqual(result, [])
+            self.assertTrue(result.payer_context_required)
             connection.close()
 
 
